@@ -7,7 +7,7 @@
 
 const FORM_KINDS = {
   signature:  {label: 'Signature', w: 170, h: 44, about: `A signature box. In a fillable PDF it’s a standard signature field (Acrobat Reader and ${APP.name} let people sign in it); in a signing request the signer draws their signature.`},
-  initials:   {label: 'Initials', w: 64, h: 34, about: 'A box for initials, like the signature box.'},
+  initials:   {label: 'Initials', w: 40, h: 20, about: 'A box for initials, like the signature box.'},
   datesigned: {label: 'Date signed', w: 100, h: 20, about: 'The date they sign. In a signing request it fills itself in when they tap it; in a fillable PDF people type it.'},
   text:      {label: 'Text', w: 180, h: 20, about: 'One line, like a name, phone number or email.'},
   multiline: {label: 'Multi-line', w: 220, h: 60, about: 'Several lines, like an address or notes.'},

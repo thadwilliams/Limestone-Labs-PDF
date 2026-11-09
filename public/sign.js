@@ -14,7 +14,7 @@
 const SIGNER_COLORS = ['#2563eb', '#d9480f', '#2b8a3e', '#9c36b5', '#c2255c', '#0c8599', '#e67700', '#5c7cfa'];
 const FIELD_KINDS = {
   signature: {label: 'Signature', todo: 'Sign here', w: 170, h: 44},
-  initials:  {label: 'Initials', todo: 'Initial', w: 64, h: 34},
+  initials:  {label: 'Initials', todo: 'Initial', w: 40, h: 20},
   date:      {label: 'Date signed', todo: 'Date', w: 100, h: 18},       // stamps the day they tap it; not editable
   datepick:  {label: 'Date', todo: 'Pick a date', w: 100, h: 18},       // any date they choose, starting at today
   text:      {label: 'Text', todo: 'Type here', w: 170, h: 18},
