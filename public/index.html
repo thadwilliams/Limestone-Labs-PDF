@@ -1607,7 +1607,11 @@ async function save({as = false} = {}) {
       const h = await showSaveFilePicker({suggestedName: name, types: [{description: 'PDF', accept: {'application/pdf': ['.pdf']}}]});
       const w = await h.createWritable(); await w.write(bytes); await w.close();
       S.dirty = false; S.fileHandle = h; renameDoc(h.name); toast('Saved ' + h.name); return showThanks();
-    } catch (e) { if (e.name === 'AbortError') return; console.warn('save picker failed, downloading instead', e); }
+    } catch (e) {
+      // Cancel, or a folder Chrome won't let websites write to; either way nothing was written, so say so
+      if (e.name === 'AbortError') return toast('Not saved: the save window closed without saving. Try Save as again and pick a folder like Documents or Downloads.', true);
+      console.warn('save picker failed, downloading instead', e);
+    }
   }
   // no save dialog in this browser (Firefox, Safari): ask for the name, then download
   if (as) { name = await askFileName(cur); if (!name) return; renameDoc(name); }
