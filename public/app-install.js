@@ -51,7 +51,7 @@ function showDefaultSteps(justInstalled) {
   const body = h('div', {},
     h('p', {}, justInstalled ? `${APP.name} is installed. To have PDFs open in it when you double-click them:` : `To have PDFs on this device open in ${APP.name}:`),
     h('ol', {class: 'sg-steps'}, DEFAULT_STEPS[os].map(s => h('li', {}, s))),
-    ['windows', 'mac', 'chromeos'].includes(os) ? h('p', {class: 'lbl'}, 'PDFs opened this way save straight back to the same file. Ctrl+Shift+S (⌘⇧S on a Mac) saves a copy instead.') : null,
+    ['windows', 'mac', 'chromeos'].includes(os) ? h('p', {class: 'lbl'}, 'PDFs opened this way save straight back to the same file. To give it a new name, use Save as (Ctrl+Shift+S, or ⌘⇧S on a Mac).') : null,
     os === 'windows' ? windowsIconFix() : null);
   return modal(justInstalled ? 'Installed' : `Make ${APP.name} your PDF app`, body, [{label: 'Got it', value: true, primary: true}], {wide: true});
 }

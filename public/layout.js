@@ -100,7 +100,7 @@ body.signing #lyCats,body.signing #lyPanes,body.signing #lyCtx{display:none !imp
 // An item placed a second time becomes a stand-in button that clicks the first.
 const PANES = [
   {key: 'home', label: 'Home', icon: 'house', groups: [
-    ['File', [['bOpen', 'folder-open', 'Open'], ['bAdd', 'file-plus', 'Add PDF'], ['bSave', 'save', 'Save'], ['bPrint', 'printer', 'Print'], ['bClose', 'file-x', 'Close']]],
+    ['File', [['bOpen', 'folder-open', 'Open'], ['bAdd', 'file-plus', 'Add PDF'], ['bSave', 'save', 'Save'], ['bSaveAs', 'file-pen-line', 'Save as'], ['bPrint', 'printer', 'Print'], ['bClose', 'file-x', 'Close']]],
     ['Find', [['bFind', 'search', 'Find']]],
   ]},
   {key: 'edit', label: 'Edit', icon: 'pencil', tools: true, groups: [

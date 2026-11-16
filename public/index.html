@@ -233,6 +233,7 @@ a.btnlink:hover{border-color:var(--accent)}
     <button id="bOpen" title="Open a PDF from your computer (Ctrl+O). You can also drag a file onto the page.">Open</button>
     <button id="bAdd" title="Merge: add the pages of another PDF to the end of this one">Add PDF</button>
     <button id="bSave" class="primary" title="Save a copy with your changes (Ctrl+S)">Save</button>
+    <button id="bSaveAs" title="Save as: choose the file name and where it goes (Ctrl+Shift+S)">Save as</button>
     <button id="bClose" title="Close this document. Your work is kept in this browser until you close it, so use this on shared computers.">Close</button>
     <label class="chk" id="flattenWrap" hidden title="Lock form answers into the page so they can no longer be edited"><input type="checkbox" id="flatten"> Flatten form</label>
   </div>
@@ -1216,8 +1217,8 @@ document.querySelector('header').addEventListener('pointerdown', e => {
 function updateUI() {
   scheduleSave();
   const has = S.pages.length > 0;
-  $('#bSave').disabled = !has; $('#bAdd').disabled = !has; $('#bClose').disabled = !has;
-  const saveTip = S.fileHandle ? `Save over ${S.fileHandle.name} (Ctrl+S). Ctrl+Shift+S saves a copy instead.` : 'Save a copy with your changes (Ctrl+S)';
+  $('#bSave').disabled = !has; $('#bSaveAs').disabled = !has; $('#bAdd').disabled = !has; $('#bClose').disabled = !has;
+  const saveTip = S.fileHandle ? `Save over ${S.fileHandle.name} (Ctrl+S). Save as (Ctrl+Shift+S) picks a new name.` : 'Save a copy with your changes (Ctrl+S)';
   $('#bSave').removeAttribute('title'); $('#bSave').dataset.tip = saveTip;
   $('#bUndo').disabled = !S.undo.length; $('#bRedo').disabled = !S.redo.length;
   $('#bPaste').disabled = !lastCopy || !has;
@@ -1580,7 +1581,8 @@ async function drawObj(pg, o, view, font, image) {
     case 'ffield': break;  // fillable fields become form fields in buildPdf (addFormFields), not drawings
   }
 }
-async function save({copy = false} = {}) {
+// as: Save as, so the person picks the name (and place); later saves go to that file
+async function save({as = false} = {}) {
   if (!S.pages.length) return;
   finishEditing();
   busy('Saving...');
@@ -1589,7 +1591,7 @@ async function save({copy = false} = {}) {
   catch (e) { console.error(e); busy(); return toast('Save failed: ' + e.message, true); }
   busy();
   // opened from the computer with the installed app: save over the original, like a desktop editor
-  if (S.fileHandle && !copy) {
+  if (S.fileHandle && !as) {
     try {
       const h = S.fileHandle;
       if (await h.queryPermission({mode: 'readwrite'}) !== 'granted' && await h.requestPermission({mode: 'readwrite'}) !== 'granted') throw new Error('permission declined');
@@ -1597,19 +1599,39 @@ async function save({copy = false} = {}) {
       S.dirty = false; toast('Saved ' + h.name); return showThanks();
     } catch (e) { console.warn('could not save over the original', e); toast('Couldn’t save over the original, so choose where to save a copy'); }
   }
-  const name = (S.sources[S.pages[0].src].name || 'document.pdf').replace(/\.pdf$/i, '') + '-edited.pdf';
+  const src = S.sources[S.pages[0].src], cur = src.name || 'document.pdf';
+  // Save as offers the current name to change; a first Save of a file opened in the browser offers a copy
+  let name = as ? cur : cur.replace(/\.pdf$/i, '') + '-edited.pdf';
   if (window.showSaveFilePicker) {
     try {
       const h = await showSaveFilePicker({suggestedName: name, types: [{description: 'PDF', accept: {'application/pdf': ['.pdf']}}]});
       const w = await h.createWritable(); await w.write(bytes); await w.close();
-      S.dirty = false; toast('Saved ' + h.name); return showThanks();
+      S.dirty = false; S.fileHandle = h; renameDoc(h.name); toast('Saved ' + h.name); return showThanks();
     } catch (e) { if (e.name === 'AbortError') return; console.warn('save picker failed, downloading instead', e); }
   }
+  // no save dialog in this browser (Firefox, Safari): ask for the name, then download
+  if (as) { name = await askFileName(cur); if (!name) return; renameDoc(name); }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   S.dirty = false; toast('Downloaded ' + name); showThanks();
+}
+
+// the document now goes by the name it was saved under (title bar, next Save as, a later refresh)
+function renameDoc(name) {
+  S.sources[S.pages[0].src].name = name;
+  document.title = name + ' - ' + APP.name;
+  persistSources(); updateUI();
+}
+async function askFileName(cur) {
+  const input = h('input', {value: cur.replace(/\.pdf$/i, ''), style: 'width:100%', 'aria-label': 'File name'});
+  setTimeout(() => { input.focus(); input.select(); });
+  // preventDefault: otherwise the same Enter also presses Save as again once focus returns to it
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.closest('dialog').querySelector('button.primary').click(); } });
+  const ok = await modal('Save as', h('label', {}, 'File name', input), [{label: 'Cancel', value: false}, {label: 'Save', value: true, primary: true}]);
+  const n = ok && input.value.trim().replace(/[\\/:*?"<>|]+/g, '-');   // characters Windows won't allow in a name
+  return n ? (/\.pdf$/i.test(n) ? n : n + '.pdf') : null;
 }
 
 // once per visit, right after a save (only when config.js lists tip links)
@@ -1662,7 +1684,8 @@ let openMode = false;
 $('#bOpen').onclick = $('#bOpen2').onclick = () => { openMode = false; $('#fileIn').click(); };
 $('#bAdd').onclick = () => { openMode = true; $('#fileIn').click(); };
 $('#fileIn').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) openFiles(fs, openMode); };
-$('#bSave').onclick = save;
+$('#bSave').onclick = () => save();
+$('#bSaveAs').onclick = () => save({as: true});
 $('#bClose').onclick = async () => {
   if (S.dirty && !confirm('Close without saving your changes?')) return;
   finishEditing(); resetDoc(); document.title = APP.name; renderPages(); await persistState();
@@ -1712,7 +1735,7 @@ addEventListener('keydown', e => {
   if (S.mode !== 'edit') return;   // signing links: no editor shortcuts
   const typing = S.editing || e.target.matches('input, textarea, select, [contenteditable]');
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); return save({copy: e.shiftKey}); }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); return save({as: e.shiftKey}); }
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); return $('#bOpen').click(); }
   if (e.key === 'Escape') { if (S.editing) { finishEditing(); } else { select(null); setTool('select'); } return; }
   if (typing) return;
