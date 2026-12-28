@@ -289,6 +289,52 @@ const ok = (cond, msg) => { console.log((cond ? '  ok   ' : '  FAIL ') + msg); i
   await page.evaluate(() => closeFind());
   await page.screenshot({path: path.join(process.env.SHOT_DIR || __dirname, 'tools-screenshot.png')});
 
+  console.log('Links');
+  await page.evaluate(async () => {
+    closeFind(); setTool('select');
+    const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica), pgs = [0, 1, 2].map(() => d.addPage([612, 792]));
+    pgs[0].drawText('Our site', {x: 72, y: 700, size: 14, font: f});
+    pgs[0].drawText('Chapter 3', {x: 72, y: 650, size: 14, font: f});
+    pgs[0].drawText('Read https://typed.example/a?b=1. Or write help@typed.example, thanks', {x: 72, y: 600, size: 14, font: f});
+    pgs[0].drawText('Script', {x: 72, y: 550, size: 14, font: f});
+    const S_ = PDFLib.PDFString.of, link = (y, more) => d.context.register(d.context.obj({Type: 'Annot', Subtype: 'Link', Rect: [70, y - 4, 140, y + 14], Border: [0, 0, 0], ...more}));
+    pgs[0].node.set(PDFLib.PDFName.of('Annots'), d.context.obj([
+      link(700, {A: {S: 'URI', URI: S_('https://linked.example/')}}),
+      link(650, {Dest: [pgs[1].ref, 'XYZ', 0, 400, 0]}),
+      link(550, {A: {S: 'URI', URI: S_('javascript:alert(1)')}}),
+    ]));
+    S.dirty = false;
+    await openFiles([new File([await d.save()], 'links.pdf', {type: 'application/pdf'})], false);
+  });
+  await page.waitForSelector('.lnk', {state: 'attached'});
+  const hrefs = await page.evaluate(() => [...document.querySelectorAll('.lnk')].map(a => a.getAttribute('href')));
+  ok(hrefs.join() === 'https://linked.example/,#,https://typed.example/a?b=1,mailto:help@typed.example', 'finds PDF links and typed addresses, never a script link: ' + hrefs.join(' '));
+  await page.context().route(/\.example\//, r => r.fulfill({contentType: 'text/html', body: 'ok'}));
+  const opens = async (what, want) => {   // real mouse clicks at the link's spot on the page
+    for (const rot of [0, 90]) {
+      await page.evaluate(async r => { S.pages[0].rot = r; $('#view').scrollTop = 0; renderPages(); }, rot);
+      await page.waitForSelector(`.lnk[href="${want}"]`);
+      const [pop] = await Promise.all([page.waitForEvent('popup', {timeout: 5000}).catch(() => null), page.click(`.lnk[href="${want}"]`, {timeout: 5000}).catch(() => {})]);
+      ok(pop && (await pop.waitForURL(want).then(() => true, () => false)), `${what} opens in a new tab (page rotated ${rot})`); await pop?.close();
+    }
+    await page.evaluate(() => { S.pages[0].rot = 0; renderPages(); });
+    await page.waitForSelector('.lnk');
+  };
+  await opens('a PDF link', 'https://linked.example/');
+  await opens('a typed address', 'https://typed.example/a?b=1');
+  await page.click('.lnk[href="#"]');
+  await page.waitForFunction(() => $('#view').scrollTop > 0);
+  const jump = await page.evaluate(() => { const v = $('#view').getBoundingClientRect(), r = DOM.get(S.pages[1].id).el.getBoundingClientRect(); return (v.top - r.top + 10) / S.scale; });
+  ok(Math.abs(jump - 392) < 3 , `a page link goes to the right spot (${Math.round(jump)} of 392 points down page 2)`);
+  const tools = await page.evaluate(() => {
+    $('#view').scrollTop = 0; const a = document.querySelector('.lnk'), r = a.getBoundingClientRect(), at = () => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const sel = at() === a; setTool('text'); const txt = !!at().closest('.lnk'); setTool('select');
+    S.pages[0].objs.push({id: uid(), type: 'whiteout', x: 60, y: 60, w: 120, h: 50, rot: 0, color: '#ffffff', width: 1}); drawOverlay(S.pages[0]);
+    const covered = !at().closest('.lnk'); return {sel, txt, covered};
+  });
+  ok(tools.sel && !tools.txt, 'links only take clicks with the Select tool');
+  ok(tools.covered, 'something placed over a link gets the click instead');
+
   ok(!errors.length, 'no errors in the console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close(); server.close();
   console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');

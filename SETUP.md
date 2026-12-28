@@ -132,7 +132,7 @@ Check https://www.cloudflare.com/plans/developer-platform/ for current numbers.
 ## Files
 
 - `public/config.js`: your settings
-- `public/`: the editor (`index.html`), Acrobat-style tools (`tools.js`, `review.js`, `layout.js`), signing (`sign.js`), fillable forms (`forms.js`), install support (`app-install.js`, `sw.js`), `/verify`, `/esign`
+- `public/`: the editor (`index.html`), Acrobat-style tools (`tools.js`, `review.js`, `layout.js`), clickable links (`links.js`), signing (`sign.js`), fillable forms (`forms.js`), install support (`app-install.js`, `sw.js`), `/verify`, `/esign`
 - `src/worker.js`: the signing server
 - `scripts/setup.mjs`: the setup script
 - `ARCHITECTURE.md`: how the code fits together, for changing it

@@ -528,6 +528,43 @@ $('#findHl').onclick = () => markAll('highlight');
 $('#findRed').onclick = () => markAll('redact');
 const measureCtx = document.createElement('canvas').getContext('2d');
 measureCtx.font = '10px Arial, Helvetica, sans-serif';
+// every match of re (global) in a page's text and OCR'd words: [{text, rects}], rects in overlay space
+async function textMatches(p, re) {
+  const out = [];
+  const tc = await textContent(p);
+  // the page's text as one string, with each character's text item and position in it
+  let str = ''; const at = [];
+  tc.items.forEach((it, k) => {
+    if (it.str) { for (let j = 0; j < it.str.length; j++) at.push([k, j]); str += it.str; }
+    if (it.hasEOL) { at.push(null); str += ' '; }
+  });
+  for (const m of str.matchAll(re)) {
+    if (!m[0].length) continue;
+    const segs = new Map();   // item -> [first char, last char + 1]
+    for (let c = m.index; c < m.index + m[0].length; c++) {
+      const a = at[c]; if (!a) continue;
+      const s = segs.get(a[0]); segs.set(a[0], s ? [s[0], a[1] + 1] : [a[1], a[1] + 1]);
+    }
+    const rects = [...segs].map(([k, [a, b]]) => charRect(p, tc.items[k], a, b)).filter(Boolean);
+    if (rects.length) out.push({text: m[0], rects});
+  }
+  // words read by OCR, the same way (one space between words)
+  for (const o of p.objs) if (o.type === 'ocr') {
+    let ostr = ''; const oat = [];
+    o.words.forEach((w, k) => { for (let j = 0; j < w.t.length; j++) oat.push([k, j]); ostr += w.t; oat.push(null); ostr += ' '; });
+    for (const m of ostr.matchAll(re)) {
+      if (!m[0].length) continue;
+      const segs = new Map();
+      for (let c = m.index; c < m.index + m[0].length; c++) {
+        const a = oat[c]; if (!a) continue;
+        const s = segs.get(a[0]); segs.set(a[0], s ? [s[0], a[1] + 1] : [a[1], a[1] + 1]);
+      }
+      const rects = [...segs].map(([k, [a, b]]) => ocrRect(o, o.words[k], a, b));
+      if (rects.length) out.push({text: m[0], rects});
+    }
+  }
+  return out;
+}
 async function runFind() {
   find.timer = null;
   const q = $('#findQ').value.trim();
@@ -535,38 +572,7 @@ async function runFind() {
   if (q) {
     const re = new RegExp(q.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'gi');
     for (const p of S.pages) {
-      const tc = await textContent(p);
-      // the page's text as one string, with each character's text item and position in it
-      let str = ''; const at = [];
-      tc.items.forEach((it, k) => {
-        if (it.str) { for (let j = 0; j < it.str.length; j++) at.push([k, j]); str += it.str; }
-        if (it.hasEOL) { at.push(null); str += ' '; }
-      });
-      for (const m of str.matchAll(re)) {
-        if (!m[0].length) continue;
-        const segs = new Map();   // item -> [first char, last char + 1]
-        for (let c = m.index; c < m.index + m[0].length; c++) {
-          const a = at[c]; if (!a) continue;
-          const s = segs.get(a[0]); segs.set(a[0], s ? [s[0], a[1] + 1] : [a[1], a[1] + 1]);
-        }
-        const rects = [...segs].map(([k, [a, b]]) => charRect(p, tc.items[k], a, b)).filter(Boolean);
-        if (rects.length) find.hits.push({pid: p.id, rects});
-      }
-      // words read by OCR, the same way (one space between words)
-      for (const o of p.objs) if (o.type === 'ocr') {
-        let ostr = ''; const oat = [];
-        o.words.forEach((w, k) => { for (let j = 0; j < w.t.length; j++) oat.push([k, j]); ostr += w.t; oat.push(null); ostr += ' '; });
-        for (const m of ostr.matchAll(re)) {
-          if (!m[0].length) continue;
-          const segs = new Map();
-          for (let c = m.index; c < m.index + m[0].length; c++) {
-            const a = oat[c]; if (!a) continue;
-            const s = segs.get(a[0]); segs.set(a[0], s ? [s[0], a[1] + 1] : [a[1], a[1] + 1]);
-          }
-          const rects = [...segs].map(([k, [a, b]]) => ocrRect(o, o.words[k], a, b));
-          if (rects.length) find.hits.push({pid: p.id, rects});
-        }
-      }
+      for (const m of await textMatches(p, re)) find.hits.push({pid: p.id, rects: m.rects});
     }
   }
   find.cur = find.hits.length ? 0 : -1;

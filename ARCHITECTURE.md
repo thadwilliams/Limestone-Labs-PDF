@@ -6,7 +6,7 @@ How the code fits together, for anyone changing it (people or Claude Code). Test
 
 The core editor stays in `index.html`. New features live in separate classic scripts, loaded in this order after `forms.js` and before `sign.js`:
 
-`tools.js` → `review.js` → `vendor/icons.js` → `layout.js`
+`tools.js` → `links.js` → `review.js` → `vendor/icons.js` → `layout.js`
 
 They share globals with `index.html` (`S`, `DOM`, `props`, `buildPdf`, `renderPages`, `pushUndo`, `select`, `toUV`, `rotVec`, `dims`, `textContent`, `getPage`, `loadPdfjs`, ...). `tools.js` defines helpers that the later files use (`el`, `dialog`, `val`, `bounds`, `overlaps`, `textWords`, `makeMarkup`, `editNote`, `getOcr`, `runOcr`, `despeckle`, `MARK_*`).
 

@@ -679,6 +679,7 @@ async function renderCanvas(el) {
     tasks.add(t);
     try { await t.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') console.error(e); } finally { tasks.delete(t); }
   });
+  if (DOM.get(p.id) === d) await EXT.pageRendered?.(p, d);   // links.js
 }
 function buildThumb(p, i) {
   const {W, H, R} = dims(p), swap = R % 180 !== 0, tw = 112, s = tw / (swap ? H : W);
@@ -722,6 +723,7 @@ function pathFor(o) {
 function drawOverlay(p) {
   const d = DOM.get(p.id); if (!d) return;
   const ov = d.ov; ov.textContent = '';
+  if (d.links) ov.append(d.links);   // links.js
   // the PDF's own form fields, except ones handed to a signer (they're fillable-field objects now)
   S.fields.forEach((fd, fi) => { if (fd.src === p.src && !fd.adopted) fd.widgets.forEach(w => { if (w.page === p.idx) ov.appendChild(buildField(fd, fi, w, p)); }); });
   for (const o of p.objs) ov.appendChild(buildObj(o, p));
@@ -902,6 +904,7 @@ function objEl(p, o) { return DOM.get(p.id)?.ov.querySelector(`[data-oid="${o.id
 $('#pages').addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (S.mode !== 'edit') return signPointer(e);   // sign.js: signers only fill their own fields
+  if (e.target.closest('.lnk')) return;             // links.js: a link opens on click
   if (e.target.closest('.selbar')) return;          // its own click handler deletes
   const pageEl = e.target.closest('.page'); if (!pageEl) return;
   const fld = e.target.closest('.fld');
@@ -1767,6 +1770,7 @@ updateUI();
 <script src="app-install.js"></script>
 <script src="forms.js"></script>
 <script src="tools.js"></script>
+<script src="links.js"></script>
 <script src="review.js"></script>
 <script src="vendor/icons.js"></script>
 <script src="layout.js"></script>

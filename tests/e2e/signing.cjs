@@ -36,7 +36,11 @@ const check = (ok, what, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}$
   const cfg = await snd.evaluate(() => APP);
   check(await snd.title() === cfg.name, 'page title is the configured name', await snd.title());
   check(await snd.isVisible('#tipOpen') === cfg.hasTips, 'tip jar shown only when config lists links');
-  await snd.setInputFiles('#fileIn', FIXTURE); await snd.waitForSelector('.page canvas');
+  // the form, plus a typed web address in the bottom margin
+  const form = await PDFDocument.load(fs.readFileSync(FIXTURE)), withLink = path.join(OUT, 'premade.pdf');
+  form.getPage(0).drawText('https://link.example/', {x: 40, y: 12, size: 9});
+  fs.writeFileSync(withLink, await form.save());
+  await snd.setInputFiles('#fileIn', withLink); await snd.waitForSelector('.page canvas');
   // with the toolbar layouts (layout.js), Get signatures is on the Fill & Sign tab
   if (await snd.$('#lyCats')) await snd.click('#lyCats [data-tab="sign"]');
   await snd.click('#bSignReq'); await snd.fill('#senderName', 'Test Sender');
@@ -67,6 +71,10 @@ const check = (ok, what, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}$
   await alice.check('#sgConsent'); await alice.getByRole('button', {name: 'Continue'}).click(); await alice.waitForTimeout(400);
   const days = await alice.evaluate(() => Math.round((new Date(SG.state.docsExpireAt) - Date.now()) / 864e5));
   check(days === cfg.docDays, 'server keeps files for config docDays', days);
+  await alice.context().route('https://link.example/', r => r.fulfill({contentType: 'text/html', body: 'ok'}));
+  await alice.waitForSelector('.lnk');
+  const [tab] = await Promise.all([alice.waitForEvent('popup', {timeout: 10000}).catch(() => null), alice.click('.lnk[href="https://link.example/"]', {timeout: 10000}).catch(() => {})]);
+  check(!!tab && await tab.waitForURL('https://link.example/').then(() => true, () => false), 'a link in the document opens for a signer'); await tab?.close();
   await alice.fill('input.sf-input[placeholder="Athlete Name"]', 'Elizabeth Williams');
   await alice.fill('input.sf-input[placeholder="Address"]', '1 Main St, Austin TX');
   await alice.locator('input[type=radio].sf-check').nth(1).check();

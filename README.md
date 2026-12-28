@@ -17,6 +17,7 @@ Editing happens entirely in the browser. PDFs are never uploaded, and there are 
 - Whiteout. It only covers text; use Redact to remove it.
 - Draw, add boxes, check marks and X marks.
 - Copy, paste, duplicate, and undo for everything.
+- Links work with the Select tool: web and email addresses, and jumps to other pages.
 
 **Annotate**
 - Highlight, strikethrough and underline that snap to the letters and are saved as real PDF markup, so they show in Acrobat's comment list.
